@@ -2,6 +2,9 @@
 
 **MeitouClient Only (`>=0.29.0 <0.34.0`)**: built and verified against official stable MeitouClient `0.30.2`, `0.32.0`, and `0.33.0`. Does **NOT** work in stock Kenshi or RE_Kenshi.
 
+- **Steam Workshop:** https://steamcommunity.com/sharedfiles/filedetails/?id=3857756439
+- **GitHub:** https://github.com/pizzy00/timelight-shader-opt
+
 `TimeLightShaderOpt` (`TimeLightShaderOpt.dll`) removes the stock `-O0` (`OptimizationLevel.Zero`) shader compiler bottleneck in MeitouClient's Vulkan pipeline and applies empirically verified GLSL terrain micro-optimizations while preserving full visual fidelity and automatic fallback safety.
 
 ## How It Works
