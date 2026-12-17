@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>TimeLightShaderOpt</AssemblyName>
+    <RootNamespace>TimeLightShaderOpt</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>TimeLight Shader Optimizer [MeitouClient Only]</Product>
+    <AssemblyTitle>TimeLight Shader Optimizer [MeitouClient Only]</AssemblyTitle>
+    <Description>SPIR-V compiler optimization and verified GLSL shader passes for MeitouClient.</Description>
+    <Company>TimeLight contributors</Company>
+    <Copyright>Copyright (C) 2026 TimeLight contributors. GPL-3.0-or-later.</Copyright>
+    <LangVersion>13</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/_/TimeLightShaderOpt</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildThisFileDirectory)..\timelight-mod-studio\meitou-0.30.2-win-x64\Meitou-0.30.2-win-x64\</GameDir>
+    <BclDir Condition="'$(BclDir)' == ''">$(GameDir)</BclDir>
+    <PackageDir Condition="'$(PackageDir)' == ''">$(MSBuildThisFileDirectory)out\TimeLightShaderOpt\</PackageDir>
+    <BclFolder>$([MSBuild]::EnsureTrailingSlash('$(BclDir)'))</BclFolder>
+    <GameFolder>$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</GameFolder>
+    <ModFolder>$([MSBuild]::EnsureTrailingSlash('$(PackageDir)'))</ModFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="out\**;package\**;research\**;refs\**;tests\**" />
+    <None Remove="out\**;package\**;research\**;refs\**;tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Private.CoreLib"><HintPath>$(BclFolder)System.Private.CoreLib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Runtime"><HintPath>$(BclFolder)System.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(BclFolder)netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Collections"><HintPath>$(BclFolder)System.Collections.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Collections.Concurrent"><HintPath>$(BclFolder)System.Collections.Concurrent.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Console"><HintPath>$(BclFolder)System.Console.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Linq"><HintPath>$(BclFolder)System.Linq.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Memory"><HintPath>$(BclFolder)System.Memory.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Numerics.Vectors"><HintPath>$(BclFolder)System.Numerics.Vectors.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Runtime.InteropServices"><HintPath>$(BclFolder)System.Runtime.InteropServices.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Text.Json"><HintPath>$(BclFolder)System.Text.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Text.RegularExpressions"><HintPath>$(BclFolder)System.Text.RegularExpressions.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Threading"><HintPath>$(BclFolder)System.Threading.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.ObjectModel"><HintPath>$(BclFolder)System.ObjectModel.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="0Harmony"><HintPath>$(BclFolder)0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Silk.NET.Core"><HintPath>$(BclFolder)Silk.NET.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Silk.NET.Shaderc"><HintPath>$(BclFolder)Silk.NET.Shaderc.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="MeitouClient"><HintPath>$(GameFolder)MeitouClient.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Core"><HintPath>$(GameFolder)Meitou.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Data"><HintPath>$(GameFolder)Meitou.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Simulation"><HintPath>$(GameFolder)Meitou.Simulation.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <Target Name="CheckGameFolder" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameFolder)MeitouClient.dll')" Text="No MeitouClient.dll in '$(GameFolder)'. Build with -p:GameDir=&lt;folder holding MeitouClient.dll&gt;." />
+    <GetAssemblyIdentity AssemblyFiles="$(GameFolder)MeitouClient.dll;$(GameFolder)Meitou.Core.dll;$(GameFolder)Meitou.Data.dll;$(GameFolder)Meitou.Simulation.dll">
+      <Output TaskParameter="Assemblies" ItemName="MeitouRefs" />
+    </GetAssemblyIdentity>
+    <Error Condition="'%(MeitouRefs.Version)' != '0.33.0.0' And '%(MeitouRefs.Version)' != '0.32.0.0' And '%(MeitouRefs.Version)' != '0.30.2.0' And '%(MeitouRefs.Version)' != '0.29.0.0'" Text="Expected stable 0.29.0, 0.30.2, 0.32.0, or 0.33.0 references. Found %(MeitouRefs.Identity) %(MeitouRefs.Version) in $(GameFolder)." />
+  </Target>
+
+  <Target Name="PackageMod" AfterTargets="Build">
+    <MakeDir Directories="$(ModFolder)" />
+    <Copy SourceFiles="$(TargetPath);$(MSBuildThisFileDirectory)package\meitou.json;$(MSBuildThisFileDirectory)package\TimeLightShaderOpt.mod;$(MSBuildThisFileDirectory)README.txt;$(MSBuildThisFileDirectory)LICENSE" DestinationFolder="$(ModFolder)" />
+    <Message Importance="high" Text="TimeLight Shader Optimizer mod folder: $(ModFolder)" />
+  </Target>
+</Project>

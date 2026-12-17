@@ -1,0 +1,15 @@
+{
+  "id": "timelight-shader-opt",
+  "name": "TimeLight Shader Optimizer [MeitouClient Only]",
+  "apiVersion": 4,
+  "entry": "TimeLightShaderOpt.Entry",
+  "assemblies": [
+    "TimeLightShaderOpt.dll"
+  ],
+  "version": "0.1.0",
+  "gameVersion": ">=0.29.0 <0.34.0",
+  "after": [
+    "timelight-tessa-mountain",
+    "pza.leaf"
+  ]
+}
