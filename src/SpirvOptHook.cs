@@ -17,6 +17,7 @@ internal static unsafe class SpirvOptHook
     private static Lazy<Shaderc> _apiLazy;
     private static MethodInfo _shiftBindings;
     private static MethodInfo _numberedLines;
+    private static MethodInfo _relaxToHalf;
     private static int _loggedFallback;
 
     private static long _spirvNativeOpt;
@@ -40,11 +41,22 @@ internal static unsafe class SpirvOptHook
         _shiftBindings = AccessTools.Method(gpc, "ShiftBindings", new[] { typeof(byte[]), typeof(uint) })
             ?? throw new MissingMethodException(gpc.FullName, "ShiftBindings");
         _numberedLines = AccessTools.Method(gpc, "NumberedLines", new[] { typeof(string), typeof(string) });
+        Type rth = AccessTools.TypeByName("Meitou.Game.Rendering.Gpu.Shaders.RelaxedToHalf");
+        _relaxToHalf = rth != null ? AccessTools.Method(rth, "Apply", new[] { typeof(byte[]) }) : null;
 
-        MethodInfo compileStage = AccessTools.Method(gpc, "CompileStage",
-            new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool) })
-            ?? throw new MissingMethodException(gpc.FullName, "CompileStage");
-        harmony.Patch(compileStage, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage)));
+        MethodInfo compileStage6 = AccessTools.Method(gpc, "CompileStage",
+            new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool), typeof(bool) });
+        if (compileStage6 != null)
+        {
+            harmony.Patch(compileStage6, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage6)));
+        }
+        else
+        {
+            MethodInfo compileStage5 = AccessTools.Method(gpc, "CompileStage",
+                new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool) })
+                ?? throw new MissingMethodException(gpc.FullName, "CompileStage");
+            harmony.Patch(compileStage5, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage5)));
+        }
 
         MethodInfo shaderOverrideSource = AccessTools.Method(typeof(ShaderOverrides), "Source",
             new[] { typeof(string), typeof(string) })
@@ -52,12 +64,37 @@ internal static unsafe class SpirvOptHook
         harmony.Patch(shaderOverrideSource, postfix: new HarmonyMethod(typeof(ShaderPatcher), nameof(ShaderPatcher.PostfixSource)));
     }
 
-    internal static bool PrefixCompileStage(
+    internal static bool PrefixCompileStage6(
+        string source,
+        ShaderKind kind,
+        string stage,
+        uint bindingBase,
+        bool half,
+        bool legacy,
+        ref byte[] __result)
+    {
+        return RunPrefix(source, kind, stage, bindingBase, half, legacy, hasHalfMacro: true, ref __result);
+    }
+
+    internal static bool PrefixCompileStage5(
         string source,
         ShaderKind kind,
         string stage,
         uint bindingBase,
         bool legacy,
+        ref byte[] __result)
+    {
+        return RunPrefix(source, kind, stage, bindingBase, half: false, legacy, hasHalfMacro: false, ref __result);
+    }
+
+    private static bool RunPrefix(
+        string source,
+        ShaderKind kind,
+        string stage,
+        uint bindingBase,
+        bool half,
+        bool legacy,
+        bool hasHalfMacro,
         ref byte[] __result)
     {
         bool wantOpt = legacy ? ShaderOptConfig.SpirvLegacy : ShaderOptConfig.SpirvNative;
@@ -71,7 +108,7 @@ internal static unsafe class SpirvOptHook
 
         try
         {
-            __result = CompileWithLevel(source, kind, stage, bindingBase, legacy, wantOpt);
+            __result = CompileWithLevel(source, kind, stage, bindingBase, half, hasHalfMacro, legacy, wantOpt);
             if (wantOpt)
             {
                 if (legacy)
@@ -95,7 +132,7 @@ internal static unsafe class SpirvOptHook
             LogFallbackOnce("SPIR-V -O fallback (" + stage + ", legacy=" + legacy + "): " + ex.Message);
             try
             {
-                __result = CompileWithLevel(source, kind, stage, bindingBase, legacy, optimize: false);
+                __result = CompileWithLevel(source, kind, stage, bindingBase, half, hasHalfMacro, legacy, optimize: false);
                 return false;
             }
             catch
@@ -105,7 +142,7 @@ internal static unsafe class SpirvOptHook
                 {
                     Interlocked.Increment(ref _glslFallbacks);
                     LogFallbackOnce("GLSL rewrite fallback (" + stage + ") triggered.");
-                    __result = CompileWithLevel(reverted, kind, stage, bindingBase, legacy, optimize: false);
+                    __result = CompileWithLevel(reverted, kind, stage, bindingBase, half, hasHalfMacro, legacy, optimize: false);
                     return false;
                 }
                 throw;
@@ -118,7 +155,7 @@ internal static unsafe class SpirvOptHook
             {
                 Interlocked.Increment(ref _glslFallbacks);
                 LogFallbackOnce("GLSL rewrite fallback (" + stage + ") triggered.");
-                __result = CompileWithLevel(reverted, kind, stage, bindingBase, legacy, optimize: false);
+                __result = CompileWithLevel(reverted, kind, stage, bindingBase, half, hasHalfMacro, legacy, optimize: false);
                 return false;
             }
             throw;
@@ -130,6 +167,8 @@ internal static unsafe class SpirvOptHook
         ShaderKind kind,
         string stage,
         uint bindingBase,
+        bool half,
+        bool hasHalfMacro,
         bool legacy,
         bool optimize)
     {
@@ -164,8 +203,19 @@ internal static unsafe class SpirvOptHook
             {
                 api.CompileOptionsAddMacroDefinition(opts, "MEITOU_FRAGMENT", 15u, "1", 1u);
             }
+            if (hasHalfMacro)
+            {
+                if (half)
+                {
+                    api.CompileOptionsAddMacroDefinition(opts, "HALF", 4u, "mediump", 7u);
+                }
+                else
+                {
+                    api.CompileOptionsAddMacroDefinition(opts, "HALF", 4u, "", 0u);
+                }
+            }
 
-            byte[] spirv = CompileToSpirv(api, compiler, opts, source, kind, stage, bindingBase);
+            byte[] spirv = CompileToSpirv(api, compiler, opts, source, kind, stage, bindingBase, half);
             if (optimize)
             {
                 // Validate SPIR-V reflection parses cleanly with names preserved.
@@ -221,7 +271,8 @@ internal static unsafe class SpirvOptHook
         string source,
         ShaderKind kind,
         string stage,
-        uint bindingBase)
+        uint bindingBase,
+        bool half)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(source);
         CompilationResult* res;
@@ -240,6 +291,10 @@ internal static unsafe class SpirvOptHook
             int len = (int)api.ResultGetLength(res);
             byte[] spirv = new byte[len];
             Marshal.Copy((nint)api.ResultGetBytes(res), spirv, 0, len);
+            if (half && _relaxToHalf != null)
+            {
+                spirv = (byte[])_relaxToHalf.Invoke(null, new object[] { spirv });
+            }
             _shiftBindings.Invoke(null, new object[] { spirv, bindingBase });
             return spirv;
         }

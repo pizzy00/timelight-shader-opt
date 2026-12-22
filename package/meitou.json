@@ -6,8 +6,8 @@
   "assemblies": [
     "TimeLightShaderOpt.dll"
   ],
-  "version": "0.1.0",
-  "gameVersion": ">=0.29.0 <0.34.0",
+  "version": "0.1.1",
+  "gameVersion": ">=0.29.0 <0.44.0",
   "after": [
     "timelight-tessa-mountain",
     "pza.leaf"

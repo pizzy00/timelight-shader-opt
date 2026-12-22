@@ -1,6 +1,6 @@
-# TimeLight Shader Optimizer [MeitouClient Only] v0.1.0
+# TimeLight Shader Optimizer [MeitouClient Only] v0.1.1
 
-**MeitouClient Only (`>=0.29.0 <0.34.0`)**: built and verified against official stable MeitouClient `0.30.2`, `0.32.0`, and `0.33.0`. Does **NOT** work in stock Kenshi or RE_Kenshi.
+**MeitouClient Only (`>=0.29.0 <0.44.0`)**: built and verified against official stable MeitouClient `0.30.2`, `0.32.0`, `0.33.0`, and `0.43.3`. Does **NOT** work in stock Kenshi or RE_Kenshi.
 
 - **Steam Workshop:** https://steamcommunity.com/sharedfiles/filedetails/?id=3857756439
 - **GitHub:** https://github.com/pizzy00/timelight-shader-opt
@@ -10,7 +10,7 @@
 ## How It Works
 
 1. **SPIR-V Compiler Optimization (`GlslProgramCompiler.CompileStage`):**
-   - Switches shader compilation from `OptimizationLevel.Zero` (`-O0`) to `OptimizationLevel.Performance` (`-O`) across native, legacy, tessellation, and compute stages.
+   - Switches shader compilation from `OptimizationLevel.Zero` (`-O0`) to `OptimizationLevel.Performance` (`-O`) across native, legacy, tessellation, and compute stages (supports both legacy 5-arg and MeitouClient `0.43.x` 6-arg `CompileStage(..., bool half, bool legacy)` signatures).
    - Enables `CompileOptionsSetGenerateDebugInfo` so `SpirvReflection.Parse` retains all `OpName` / `OpMemberName` uniform and sampler names.
    - Automatically verifies SPIR-V reflection after compilation and falls back safely to `-O0` (reverting any GLSL pass if needed) if any shader fails.
 2. **Cache Isolation (`ShaderOverrides.Source`):**

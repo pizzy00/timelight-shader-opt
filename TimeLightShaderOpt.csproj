@@ -4,7 +4,7 @@
     <OutputType>Library</OutputType>
     <AssemblyName>TimeLightShaderOpt</AssemblyName>
     <RootNamespace>TimeLightShaderOpt</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>TimeLight Shader Optimizer [MeitouClient Only]</Product>
     <AssemblyTitle>TimeLight Shader Optimizer [MeitouClient Only]</AssemblyTitle>
     <Description>SPIR-V compiler optimization and verified GLSL shader passes for MeitouClient.</Description>
@@ -68,7 +68,7 @@
     <GetAssemblyIdentity AssemblyFiles="$(GameFolder)MeitouClient.dll;$(GameFolder)Meitou.Core.dll;$(GameFolder)Meitou.Data.dll;$(GameFolder)Meitou.Simulation.dll">
       <Output TaskParameter="Assemblies" ItemName="MeitouRefs" />
     </GetAssemblyIdentity>
-    <Error Condition="'%(MeitouRefs.Version)' != '0.33.0.0' And '%(MeitouRefs.Version)' != '0.32.0.0' And '%(MeitouRefs.Version)' != '0.30.2.0' And '%(MeitouRefs.Version)' != '0.29.0.0'" Text="Expected stable 0.29.0, 0.30.2, 0.32.0, or 0.33.0 references. Found %(MeitouRefs.Identity) %(MeitouRefs.Version) in $(GameFolder)." />
+    <Error Condition="'%(MeitouRefs.Version)' != '0.43.3.0' And '%(MeitouRefs.Version)' != '0.43.1.0' And '%(MeitouRefs.Version)' != '0.38.1.0' And '%(MeitouRefs.Version)' != '0.38.0.0' And '%(MeitouRefs.Version)' != '0.37.0.0' And '%(MeitouRefs.Version)' != '0.33.0.0' And '%(MeitouRefs.Version)' != '0.32.0.0' And '%(MeitouRefs.Version)' != '0.30.2.0' And '%(MeitouRefs.Version)' != '0.29.0.0'" Text="Expected stable 0.29.0 through 0.43.3 references. Found %(MeitouRefs.Identity) %(MeitouRefs.Version) in $(GameFolder)." />
   </Target>
 
   <Target Name="PackageMod" AfterTargets="Build">
