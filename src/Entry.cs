@@ -15,17 +15,39 @@ public sealed class Entry : IMod
 
     public void Initialize(ModContext context)
     {
-        var group = context.AddSettings(_options);
-        group.Changed += _ => ShaderOptConfig.ApplyPreset(_options.Preset);
-        ShaderOptConfig.ApplyPreset(_options.Preset);
+        if (context == null) return;
+        try
+        {
+            var group = context.AddSettings(_options);
+            group.Changed += _ => ShaderOptConfig.ApplyPreset(_options.Preset);
+            ShaderOptConfig.ApplyPreset(_options.Preset);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: settings init failed: " + ex.Message);
+        }
 
-        context.AddConsoleCommand(
-            "shaderopt",
-            Usage,
-            "Inspect or switch TimeLight Shader Optimizer presets. Use Settings > Mods to persist.",
-            ctx => HandleCommand(ctx.Arguments));
+        try
+        {
+            context.AddConsoleCommand(
+                "shaderopt",
+                Usage,
+                "Inspect or switch TimeLight Shader Optimizer presets. Use Settings > Mods to persist.",
+                ctx => HandleCommand(ctx.Arguments));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: console command registration failed: " + ex.Message);
+        }
 
-        SpirvOptHook.Install(context.Harmony);
+        try
+        {
+            SpirvOptHook.Install(context.Harmony);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: shader hook install failed: " + ex.GetType().Name + ": " + ex.Message);
+        }
     }
 
     private string HandleCommand(IReadOnlyList<string> args)
@@ -63,6 +85,8 @@ public sealed class Entry : IMod
             ["savedPreset"] = _options.Preset,
             ["envOverride"] = ShaderOptConfig.HasEnvOverride ? ShaderOptConfig.OverrideRaw : null,
             ["cacheTag"] = ShaderOptConfig.CacheTag(),
+            ["spirvHookActive"] = SpirvOptHook.SpirvHookActive,
+            ["glslHookActive"] = SpirvOptHook.GlslHookActive,
             ["spirvNativeOpt"] = SpirvOptHook.SpirvNativeOpt,
             ["spirvLegacyOpt"] = SpirvOptHook.SpirvLegacyOpt,
             ["spirvZero"] = SpirvOptHook.SpirvZero,

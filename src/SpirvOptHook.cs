@@ -25,7 +25,11 @@ internal static unsafe class SpirvOptHook
     private static long _spirvZero;
     private static long _spirvFallbacks;
     private static long _glslFallbacks;
+    private static volatile bool _spirvHookActive;
+    private static volatile bool _glslHookActive;
 
+    internal static bool SpirvHookActive => _spirvHookActive;
+    internal static bool GlslHookActive => _glslHookActive;
     internal static long SpirvNativeOpt => Interlocked.Read(ref _spirvNativeOpt);
     internal static long SpirvLegacyOpt => Interlocked.Read(ref _spirvLegacyOpt);
     internal static long SpirvZero => Interlocked.Read(ref _spirvZero);
@@ -34,34 +38,78 @@ internal static unsafe class SpirvOptHook
 
     internal static void Install(Harmony harmony)
     {
-        Type gpc = typeof(GlslProgramCompiler);
-        FieldInfo apiField = AccessTools.Field(gpc, "Api")
-            ?? throw new MissingFieldException(gpc.FullName, "Api");
-        _apiLazy = (Lazy<Shaderc>)apiField.GetValue(null);
-        _shiftBindings = AccessTools.Method(gpc, "ShiftBindings", new[] { typeof(byte[]), typeof(uint) })
-            ?? throw new MissingMethodException(gpc.FullName, "ShiftBindings");
-        _numberedLines = AccessTools.Method(gpc, "NumberedLines", new[] { typeof(string), typeof(string) });
-        Type rth = AccessTools.TypeByName("Meitou.Game.Rendering.Gpu.Shaders.RelaxedToHalf");
-        _relaxToHalf = rth != null ? AccessTools.Method(rth, "Apply", new[] { typeof(byte[]) }) : null;
-
-        MethodInfo compileStage6 = AccessTools.Method(gpc, "CompileStage",
-            new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool), typeof(bool) });
-        if (compileStage6 != null)
+        _spirvHookActive = false;
+        _glslHookActive = false;
+        if (harmony == null)
         {
-            harmony.Patch(compileStage6, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage6)));
-        }
-        else
-        {
-            MethodInfo compileStage5 = AccessTools.Method(gpc, "CompileStage",
-                new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool) })
-                ?? throw new MissingMethodException(gpc.FullName, "CompileStage");
-            harmony.Patch(compileStage5, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage5)));
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: Harmony instance is null, skipping shader hooks.");
+            return;
         }
 
-        MethodInfo shaderOverrideSource = AccessTools.Method(typeof(ShaderOverrides), "Source",
-            new[] { typeof(string), typeof(string) })
-            ?? throw new MissingMethodException(typeof(ShaderOverrides).FullName, "Source");
-        harmony.Patch(shaderOverrideSource, postfix: new HarmonyMethod(typeof(ShaderPatcher), nameof(ShaderPatcher.PostfixSource)));
+        try
+        {
+            Type gpc = typeof(GlslProgramCompiler);
+            FieldInfo apiField = AccessTools.Field(gpc, "Api");
+            _apiLazy = apiField?.GetValue(null) as Lazy<Shaderc>;
+            _shiftBindings = AccessTools.Method(gpc, "ShiftBindings", new[] { typeof(byte[]), typeof(uint) });
+            _numberedLines = AccessTools.Method(gpc, "NumberedLines", new[] { typeof(string), typeof(string) });
+            Type rth = AccessTools.TypeByName("Meitou.Game.Rendering.Gpu.Shaders.RelaxedToHalf");
+            _relaxToHalf = rth != null ? AccessTools.Method(rth, "Apply", new[] { typeof(byte[]) }) : null;
+
+            if (_apiLazy == null || _shiftBindings == null)
+            {
+                Console.Error.WriteLine("[TimeLightShaderOpt] warning: GlslProgramCompiler.Api or ShiftBindings missing, skipping SPIR-V -O hook.");
+            }
+            else
+            {
+                MethodInfo compileStage6 = AccessTools.Method(gpc, "CompileStage",
+                    new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool), typeof(bool) });
+                if (compileStage6 != null)
+                {
+                    harmony.Patch(compileStage6, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage6)));
+                    _spirvHookActive = true;
+                }
+                else
+                {
+                    MethodInfo compileStage5 = AccessTools.Method(gpc, "CompileStage",
+                        new[] { typeof(string), typeof(ShaderKind), typeof(string), typeof(uint), typeof(bool) });
+                    if (compileStage5 != null)
+                    {
+                        harmony.Patch(compileStage5, prefix: new HarmonyMethod(typeof(SpirvOptHook), nameof(PrefixCompileStage5)));
+                        _spirvHookActive = true;
+                    }
+                    else
+                    {
+                        Console.Error.WriteLine("[TimeLightShaderOpt] warning: GlslProgramCompiler.CompileStage overload not found, skipping SPIR-V -O hook.");
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _spirvHookActive = false;
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: SPIR-V -O hook disabled: " + ex.GetType().Name + ": " + ex.Message);
+        }
+
+        try
+        {
+            MethodInfo shaderOverrideSource = AccessTools.Method(typeof(ShaderOverrides), "Source",
+                new[] { typeof(string), typeof(string) });
+            if (shaderOverrideSource != null)
+            {
+                harmony.Patch(shaderOverrideSource, postfix: new HarmonyMethod(typeof(ShaderPatcher), nameof(ShaderPatcher.PostfixSource)));
+                _glslHookActive = true;
+            }
+            else
+            {
+                Console.Error.WriteLine("[TimeLightShaderOpt] warning: ShaderOverrides.Source not found, skipping GLSL pass hook.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _glslHookActive = false;
+            Console.Error.WriteLine("[TimeLightShaderOpt] warning: GLSL pass hook disabled: " + ex.GetType().Name + ": " + ex.Message);
+        }
     }
 
     internal static bool PrefixCompileStage6(

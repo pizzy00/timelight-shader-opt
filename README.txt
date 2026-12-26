@@ -1,5 +1,5 @@
-TimeLight Shader Optimizer [MeitouClient Only] v0.1.0
-Requires MeitouClient (does not work in stock Kenshi or RE_Kenshi).
+TimeLight Shader Optimizer [MeitouClient Only] v0.1.3
+Requires MeitouClient >=0.29.0 (verified on official stable 0.52.0; open-ended gameVersion to survive future updates; does not work in stock Kenshi or RE_Kenshi).
 
 What it does:
 - Enables SPIR-V compiler optimization (-O / OptimizationLevel.Performance) with debug symbols preserved for SpirvReflection and automatic fallback to -O0 on any reflection or compile issue.
